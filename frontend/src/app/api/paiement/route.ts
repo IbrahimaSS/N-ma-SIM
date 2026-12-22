@@ -5,9 +5,16 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { amount, currency = "GNF" } = body;
 
-    // Récupérer les clés depuis les variables d'environnement (ou utiliser celles de test)
-    const licenseKey = process.env.LENGO_LICENSE_KEY || "VOTRE_LICENSE_KEY_TEST";
-    const websiteId = process.env.LENGO_WEBSITE_ID || "ad8b9717"; // ID de test de la doc
+    // API Lengo Pay v3 : clé Bearer (lp_test_… en sandbox, lp_live_… en production).
+    // L'ancienne clé de licence (Basic) et les routes v1/v2 ne sont plus acceptées.
+    const apiKey = process.env.LENGO_API_KEY;
+    const websiteId = process.env.LENGO_WEBSITE_ID;
+    const apiBase = (process.env.LENGO_API_URL || "https://sandbox.lengopay.com/api/v3").replace(/\/+$/, "");
+
+    if (!apiKey || !websiteId) {
+      console.error("[LENGO PAY] LENGO_API_KEY ou LENGO_WEBSITE_ID manquant");
+      return NextResponse.json({ error: "Paiement non configuré" }, { status: 500 });
+    }
 
     // L'URL de retour pointera vers notre page spéciale d'iframe-callback
     // On utilise l'origine de la requête entrante
@@ -21,10 +28,10 @@ export async function POST(request: Request) {
       return_url: returnUrl,
     };
 
-    const response = await fetch("https://sandbox.lengopay.com/api/v1/payments", {
+    const response = await fetch(`${apiBase}/checkout`, {
       method: "POST",
       headers: {
-        "Authorization": `Basic ${licenseKey}`,
+        "Authorization": `Bearer ${apiKey}`,
         "Accept": "application/json",
         "Content-Type": "application/json"
       },
